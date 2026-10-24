@@ -44,38 +44,17 @@ export default function NetworkToolbox() {
 		setDuration(null);
 
 		try {
-			if (tool === "ping") {
-				const response = await networkService.ping(host);
+			const actions: Record<ToolType, () => Promise<void>> = {
+				ping: async () => showCommandResult(await networkService.ping(host)),
+				tcp: async () =>
+					showTcpResult(await networkService.tcpCheck(host, Number(port))),
+				dns: async () => showDnsResult(await networkService.dnsResolve(host)),
+				nslookup: async () =>
+					showCommandResult(await networkService.nslookup(host)),
+				trace: async () => showCommandResult(await networkService.trace(host)),
+			};
 
-				showCommandResult(response);
-			}
-
-			if (tool === "tcp") {
-				const response = await networkService.tcpCheck(
-					host,
-					Number(port),
-				);
-
-				showTcpResult(response);
-			}
-
-			if (tool === "dns") {
-				const response = await networkService.dnsResolve(host);
-
-				showDnsResult(response);
-			}
-
-			if (tool === "nslookup") {
-				const response = await networkService.nslookup(host);
-
-				showCommandResult(response);
-			}
-
-			if (tool === "trace") {
-				const response = await networkService.trace(host);
-
-				showCommandResult(response);
-			}
+			await actions[tool]();
 		} catch (error) {
 			setSuccess(false);
 
