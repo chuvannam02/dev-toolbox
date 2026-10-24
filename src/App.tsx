@@ -462,7 +462,9 @@ function App() {
 									<button
 										className="nav-group-toggle"
 										onClick={() => toggleGroup(group.id)}
-										aria-expanded={!isCollapsed}
+										aria-expanded={!isCollapsed || sidebarCollapsed}
+										aria-controls={`nav-group-${group.id}`}
+										type="button"
 									>
 										<span>{group.label}</span>
 										<ChevronDown
@@ -474,7 +476,12 @@ function App() {
 											}
 										/>
 									</button>
-									{(!isCollapsed || sidebarCollapsed) && (
+									<div
+										id={`nav-group-${group.id}`}
+										className={`nav-group-content ${isCollapsed && !sidebarCollapsed ? "is-collapsed" : ""}`}
+										inert={isCollapsed && !sidebarCollapsed}
+										aria-hidden={isCollapsed && !sidebarCollapsed}
+									>
 										<div className="nav-group-items">
 											{group.tabs.map((id) => {
 												const item =
@@ -604,7 +611,7 @@ function App() {
 												);
 											})}
 										</div>
-									)}
+									</div>
 								</section>
 							);
 						})}
