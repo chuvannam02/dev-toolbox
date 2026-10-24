@@ -9,7 +9,7 @@
     },
     "linux": {
       "deb": {
-        "depends": ["libssl3", "libssh2-1", "libpcre2-8-0", "zlib1g"],
+        "depends": ["libssl3", "libssh2-1", "libpcre2-8-0", "zlib1g", "iproute2", "openssh-client"],
         "recommends": ["gnome-keyring"]
       }
     }

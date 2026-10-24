@@ -22,6 +22,7 @@ mod jwt;
 mod network;
 mod nginx;
 mod notebook;
+mod port_inspector;
 
 use docker_logs::{get_docker_containers, get_docker_logs, install_ssh_key};
 
@@ -527,6 +528,11 @@ pub fn run() {
             network::network_dns_resolve,
             network::network_nslookup,
             network::network_trace,
+            port_inspector::inspect_ports,
+            port_inspector::inspector_ssh_host,
+            port_inspector::inspector_trust_host,
+            port_inspector::inspector_generate_key,
+            port_inspector::inspector_install_key,
             notebook::ensure_kernel_started,
             fake_data::generate_fake_data,
             fake_data::generate_fake_data_from_schema,
