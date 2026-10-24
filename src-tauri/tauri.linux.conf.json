@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb"],
+    "resources": {
+      ".linux-resources/python-dist/": "python-dist/",
+      ".linux-resources/nginx-linux/": "binaries/nginx-linux/",
+      "python/notebook_sidecar.py": "python/notebook_sidecar.py"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libssl3", "libssh2-1", "libpcre2-8-0", "zlib1g"],
+        "recommends": ["gnome-keyring"]
+      }
+    }
+  }
+}

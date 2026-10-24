@@ -21,7 +21,15 @@ use super::process::{run_binary_dump, run_binary_test, NginxNativeCheckResult};
 ///
 /// Giấy phép nginx (2-clause BSD) cho phép redistribute tự do kèm theo file
 /// LICENSE gốc — nên copy luôn file đó vào thư mục trên cho đúng luật.
+#[cfg(target_os = "windows")]
 const BUNDLED_DIR_NAME: &str = "nginx-windows";
+#[cfg(not(target_os = "windows"))]
+const BUNDLED_DIR_NAME: &str = "nginx-linux";
+
+#[cfg(target_os = "windows")]
+const BUNDLED_EXE_NAME: &str = "nginx.exe";
+#[cfg(not(target_os = "windows"))]
+const BUNDLED_EXE_NAME: &str = "nginx";
 
 /// Thư mục ghi được, nơi bản nginx bundled sẽ thực sự chạy. Không chạy trực
 /// tiếp từ resource dir vì thư mục cài đặt app (thường trong Program Files)
@@ -67,7 +75,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// chạy được. Idempotent — gọi lại nhiều lần an toàn, chỉ copy ở lần đầu.
 pub fn ensure_bundled_nginx(app: &AppHandle) -> Result<PathBuf, String> {
     let target_dir = writable_nginx_dir(app)?;
-    let exe_path = target_dir.join("nginx.exe");
+    let exe_path = target_dir.join(BUNDLED_EXE_NAME);
 
     if !exe_path.exists() {
         let source_dir = bundled_resource_dir(app)?;

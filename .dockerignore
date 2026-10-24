@@ -1,0 +1,8 @@
+.git
+node_modules
+dist
+artifacts
+src-tauri/target
+src-tauri/python-dist
+src-tauri/.linux-resources
+src-tauri/binaries/nginx-windows

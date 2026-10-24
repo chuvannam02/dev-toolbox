@@ -22,6 +22,11 @@ fn run_binary(
     cmd.args(args);
     if let Some(p) = prefix {
         cmd.arg("-p").arg(p);
+        // Linux nginx otherwise uses its compiled-in /etc/nginx/nginx.conf.
+        #[cfg(not(target_os = "windows"))]
+        if !args.contains(&"-c") {
+            cmd.arg("-c").arg(p.join("conf/nginx.conf"));
+        }
     }
 
     let output = cmd

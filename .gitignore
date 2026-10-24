@@ -12,6 +12,8 @@ dist
 dist-ssr
 src-tauri/target
 src-tauri/python-dist
+src-tauri/.linux-resources
+artifacts
 *.local
 
 # Editor directories and files
