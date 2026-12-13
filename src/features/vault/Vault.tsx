@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
-import type { VaultProps } from "@/types/App.type";
+import type { VaultProps } from "./types";
 
 const Vault: React.FC<VaultProps> = ({
 	credentials,
