@@ -1,3 +1,4 @@
+use keyring::{Entry, Error as KeyringError};
 use reqwest::Client;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -5,15 +6,64 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use tokio::time::sleep;
 
+const SECRET_SERVICE: &str = "dev-toolbox-jenkins";
+const TOKEN_ENTRY: &str = "api-token";
+
+fn entry(name: &str) -> Result<Entry, String> {
+    Entry::new(SECRET_SERVICE, name).map_err(|e| e.to_string())
+}
+
+fn read_token(entry: &Entry) -> Result<Option<String>, String> {
+    match entry.get_password() {
+        Ok(token) => Ok(Some(token)),
+        Err(KeyringError::NoEntry) => Ok(None),
+        Err(error) => Err(format!("Không đọc được Jenkins token từ keyring: {error}")),
+    }
+}
+
+fn store_token(entry: &Entry, token: &str) -> Result<(), String> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Err("Jenkins token không được để trống.".into());
+    }
+    entry
+        .set_password(token)
+        .map_err(|error| format!("Không lưu được Jenkins token vào keyring: {error}"))
+}
+
+fn remove_token(entry: &Entry) -> Result<(), String> {
+    match entry.delete_credential() {
+        Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
+        Err(error) => Err(format!("Không xóa được Jenkins token khỏi keyring: {error}")),
+    }
+}
+
+/// Chỉ cho UI biết đã có token hay chưa, không trả token về.
+#[tauri::command]
+pub fn has_jenkins_token() -> Result<bool, String> {
+    Ok(read_token(&entry(TOKEN_ENTRY)?)?.is_some())
+}
+
+#[tauri::command]
+pub fn save_jenkins_token(token: String) -> Result<(), String> {
+    store_token(&entry(TOKEN_ENTRY)?, &token)
+}
+
+#[tauri::command]
+pub fn delete_jenkins_token() -> Result<(), String> {
+    remove_token(&entry(TOKEN_ENTRY)?)
+}
+
 #[tauri::command]
 pub async fn trigger_jenkins_job(
     app: AppHandle,
     url: String,
     user: String,
-    token: String,
     job_name: String,
     params: HashMap<String, String>,
 ) -> Result<(), String> {
+    let token = read_token(&entry(TOKEN_ENTRY)?)?
+        .ok_or("❌ Chưa có Jenkins API token. Hãy nhập token trước khi chạy.")?;
     let client = Client::new();
 
     // 1. Xác định URL trigger (Có Parameter hoặc không)
@@ -173,5 +223,31 @@ pub fn analyze_build_log(log_text: String) -> LogAnalysis {
         error_lines: error_lines.into_iter().take(15).collect(), // Lấy tối đa 15 lỗi đầu tiên để UI không bị ngợp
         failed_tests,
         suggestion,
+    }
+}
+
+// Dùng kho thông tin đăng nhập thật của Windows, với tên riêng cho mỗi lần chạy.
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_round_trip_in_keyring() {
+        let entry = entry(&format!("test-{}", uuid::Uuid::new_v4())).unwrap();
+        assert_eq!(read_token(&entry).unwrap(), None);
+
+        store_token(&entry, " abc123\n").unwrap();
+        let saved = read_token(&entry);
+        remove_token(&entry).unwrap();
+
+        assert_eq!(saved.unwrap().as_deref(), Some("abc123"));
+        assert_eq!(read_token(&entry).unwrap(), None);
+        remove_token(&entry).unwrap();
+    }
+
+    #[test]
+    fn rejects_an_empty_token() {
+        let entry = entry("test-empty").unwrap();
+        assert!(store_token(&entry, "  ").is_err());
     }
 }

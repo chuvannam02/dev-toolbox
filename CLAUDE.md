@@ -22,11 +22,9 @@ cargo test  --manifest-path src-tauri/Cargo.toml --lib nginx::parser::tests  # o
 cargo test  --manifest-path src-tauri/Cargo.toml --offline --lib port_inspector::tests -- --test-threads=1
 ```
 
-There are no frontend tests and no ESLint/Prettier config. Rust tests exist only in `compare.rs`, `nginx/parser.rs`, `nginx/validator.rs` and `port_inspector/mod.rs` (under `src-tauri/src/features/`). The Port Inspector SSH tests are `#[ignore]`d and need the Docker fixture in `scripts/port-inspector-test` (see `PORT-INSPECTOR.md`).
+There are no frontend tests and no ESLint/Prettier config. Rust tests exist only in `compare.rs`, `jenkins.rs`, `nginx/parser.rs`, `nginx/validator.rs` and `port_inspector/mod.rs` (under `src-tauri/src/features/`). The Port Inspector SSH tests are `#[ignore]`d and need the Docker fixture in `scripts/port-inspector-test` (see `PORT-INSPECTOR.md`).
 
 Linux `.deb`: `powershell -ExecutionPolicy Bypass -File scripts/build-deb.ps1` builds inside Docker and writes `artifacts/dev-toolbox_0.1.0_amd64.deb`. `src-tauri/tauri.linux.conf.json` is merged automatically on Linux and maps resources from `src-tauri/.linux-resources/` (prepared by the Dockerfile). See `BUILD-LINUX.md`.
-
-`nginx::parser::tests::detects_missing_semicolon` currently fails: the parser reports no issue for `listen 443` without a semicolon.
 
 Formatting: `.editorconfig` asks for tabs everywhere, but the Rust sources use 4 spaces (rustfmt default). Keep spaces in `.rs` files.
 
@@ -55,7 +53,7 @@ Every tool is lazy-loaded. Heavy dependencies are split into their own chunks in
 
 - `lib.rs` is wiring only: plugin setup and handler registration. `state.rs` holds the shared `AppState { db: Mutex<rusqlite::Connection> }` and `init_db`, which creates the SQLite tables in `<app_data_dir>/toolbox.db`. Schema changes belong there.
 - `features/database/`: `sql_server.rs` is a stub that always returns an error, and the only UI using this module is the Fake Data Generator.
-- Vault passwords, the Jira token and the SMTP password go through `keyring`; SQLite keeps only non-secret fields. Exception: `JenkinsController.tsx` stores the Jenkins API token in plain text in `localStorage` (`jk_token`). Port Inspector never stores passwords or passphrases. It keeps trusted SSH fingerprints in `inspector-known-hosts.json` and generated keys in `inspector-keys/`, both in the app data dir.
+- Vault passwords, the Jira and Jenkins tokens and the SMTP password go through `keyring`; SQLite and `localStorage` keep only non-secret fields. Saved tokens are never sent back to the UI, which only learns whether one exists (`has_jenkins_token`, `has_jira_token`). Port Inspector never stores passwords or passphrases. It keeps trusted SSH fingerprints in `inspector-known-hosts.json` and generated keys in `inspector-keys/`, both in the app data dir.
 - Platform-specific code uses `#[cfg(target_os = "windows")]` with a non-Windows fallback. Some features (for example launch-at-login through the registry, or `launch_items` through `cmd /C start`) are Windows-only. Port Inspector shells out to the embedded scripts `port_inspector_windows.ps1` and `port_inspector_linux.sh`, and uses `ss` over SSH for remote hosts.
 
 ### Bundled runtimes (resources)

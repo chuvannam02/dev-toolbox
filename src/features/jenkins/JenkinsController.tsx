@@ -11,11 +11,16 @@ type LogAnalysis = {
   suggestion: string;
 };
 
+// Bản cũ lưu token dạng chữ thường ở key này. Chỉ còn dùng để chuyển sang keyring.
+const LEGACY_TOKEN_KEY = "jk_token";
+
 export default function JenkinsController() {
   // --- TỰ ĐỘNG LƯU & LOAD CẤU HÌNH TỪ LOCALSTORAGE ---
   const [url, setUrl] = useState(() => localStorage.getItem("jk_url") || "http://192.168.1.100:8080");
   const [user, setUser] = useState(() => localStorage.getItem("jk_user") || "admin");
-  const [token, setToken] = useState(() => localStorage.getItem("jk_token") || "");
+  // Token đang nhập, chưa lưu. Token đã lưu nằm trong keyring và không trả về UI.
+  const [token, setToken] = useState("");
+  const [hasToken, setHasToken] = useState(false);
   const [jobName, setJobName] = useState(() => localStorage.getItem("jk_job") || "jhipster-blue-green-deploy");
   
   const [params, setParams] = useState<{key: string, value: string}[]>([
@@ -33,9 +38,19 @@ export default function JenkinsController() {
   useEffect(() => {
     localStorage.setItem("jk_url", url);
     localStorage.setItem("jk_user", user);
-    localStorage.setItem("jk_token", token);
     localStorage.setItem("jk_job", jobName);
-  }, [url, user, token, jobName]);
+  }, [url, user, jobName]);
+
+  useEffect(() => {
+    const loadToken = async () => {
+      const legacyToken = localStorage.getItem(LEGACY_TOKEN_KEY);
+      if (legacyToken?.trim()) await invoke("save_jenkins_token", { token: legacyToken });
+      // Chỉ xóa bản cũ sau khi keyring đã lưu thành công.
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+      setHasToken(await invoke<boolean>("has_jenkins_token"));
+    };
+    loadToken().catch((err) => setLogs(`❌ ${err}`));
+  }, []);
 
   // Lắng nghe Log Realtime
   useEffect(() => {
@@ -48,6 +63,22 @@ export default function JenkinsController() {
     return () => { unlisten.then(f => f()); };
   }, []);
 
+  const saveToken = async () => {
+    if (!token.trim()) return;
+    await invoke("save_jenkins_token", { token });
+    setToken("");
+    setHasToken(true);
+  };
+
+  const handleDeleteToken = async () => {
+    try {
+      await invoke("delete_jenkins_token");
+      setHasToken(false);
+    } catch (err) {
+      setLogs(`❌ ${err}`);
+    }
+  };
+
   const handleTrigger = async () => {
     setIsRunning(true);
     setLogs(""); 
@@ -59,7 +90,8 @@ export default function JenkinsController() {
     }, {} as Record<string, string>);
 
     try {
-      await invoke("trigger_jenkins_job", { url, user, token, jobName, params: paramsMap });
+      await saveToken();
+      await invoke("trigger_jenkins_job", { url, user, jobName, params: paramsMap });
     } catch (err) {
       setLogs(`❌ ${err}`);
       setIsRunning(false);
@@ -92,7 +124,8 @@ export default function JenkinsController() {
         <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
           <input placeholder="Jenkins URL (vd: http://10.0.0.5:8080)" value={url} onChange={e => setUrl(e.target.value)} className="input-dark" style={{ flex: 2 }} />
           <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} className="input-dark" style={{ flex: 1 }} />
-          <input type="password" placeholder="API Token (Tạo trong Jenkins Profile)" value={token} onChange={e => setToken(e.target.value)} className="input-dark" style={{ flex: 2 }} />
+          <input type="password" autoComplete="off" placeholder={hasToken ? "Token đã lưu trong keyring (nhập để thay)" : "API Token (Tạo trong Jenkins Profile)"} value={token} onChange={e => setToken(e.target.value)} onBlur={() => saveToken().catch((err) => setLogs(`❌ ${err}`))} className="input-dark" style={{ flex: 2 }} />
+          {hasToken && <button onClick={handleDeleteToken} className="btn-primary" style={{ background: '#555', padding: '10px' }}>Xóa token</button>}
         </div>
         
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -108,7 +141,7 @@ export default function JenkinsController() {
           </div>
           
           <button onClick={() => setParams([...params, {key:'', value:''}])} className="btn-primary" style={{ background: '#555', padding: '10px' }}>+ Param</button>
-          <button onClick={handleTrigger} disabled={isRunning || !token} className="btn-primary" style={{ background: isRunning ? '#555' : '#4caf50', padding: '10px 20px', fontSize: '15px' }}>
+          <button onClick={handleTrigger} disabled={isRunning || (!token.trim() && !hasToken)} className="btn-primary" style={{ background: isRunning ? '#555' : '#4caf50', padding: '10px 20px', fontSize: '15px' }}>
             {isRunning ? "🔄 Đang chạy..." : "▶ Trigger Job"}
           </button>
         </div>
