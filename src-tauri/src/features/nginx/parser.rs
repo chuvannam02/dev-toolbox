@@ -14,7 +14,72 @@ enum Token {
 struct PositionedToken {
     token: Token,
     line: usize,
+    /// Chuỗi trong dấu nháy luôn là tham số, không bao giờ là tên directive.
+    quoted: bool,
 }
+
+impl PositionedToken {
+    fn new(token: Token, line: usize) -> Self {
+        Self {
+            token,
+            line,
+            quoted: false,
+        }
+    }
+}
+
+/// Nginx cho phép viết một directive trên nhiều dòng, nên chỉ xuống dòng thôi chưa
+/// đủ để kết luận thiếu `;`. Các tên dưới đây khi đứng đầu dòng gần như chắc chắn
+/// là directive mới. Không thêm từ cũng dùng làm tham số (`ssl`, `http2`, `gzip`,
+/// `index`...), nếu không sẽ báo nhầm, vd: `listen 443` xuống dòng `ssl;`.
+const LINE_START_DIRECTIVES: &[&str] = &[
+    "access_log",
+    "add_header",
+    "alias",
+    "autoindex",
+    "client_max_body_size",
+    "default_type",
+    "error_log",
+    "error_page",
+    "fastcgi_param",
+    "fastcgi_pass",
+    "gzip_types",
+    "include",
+    "keepalive_timeout",
+    "limit_req",
+    "limit_req_zone",
+    "listen",
+    "location",
+    "log_format",
+    "proxy_buffering",
+    "proxy_buffers",
+    "proxy_cache",
+    "proxy_cache_path",
+    "proxy_connect_timeout",
+    "proxy_http_version",
+    "proxy_pass",
+    "proxy_read_timeout",
+    "proxy_send_timeout",
+    "proxy_set_header",
+    "resolver",
+    "return",
+    "rewrite",
+    "root",
+    "sendfile",
+    "server",
+    "server_name",
+    "server_tokens",
+    "ssl_certificate",
+    "ssl_certificate_key",
+    "ssl_ciphers",
+    "ssl_protocols",
+    "tcp_nodelay",
+    "tcp_nopush",
+    "try_files",
+    "upstream",
+    "worker_connections",
+    "worker_processes",
+];
 
 /// Tokenize nội dung config, có xử lý:
 /// - chuỗi có dấu nháy (single/double quote), cho phép khoảng trắng bên trong
@@ -29,10 +94,7 @@ fn tokenize(input: &str) -> Vec<PositionedToken> {
     macro_rules! flush_word {
         () => {
             if !current_word.is_empty() {
-                tokens.push(PositionedToken {
-                    token: Token::Word(std::mem::take(&mut current_word)),
-                    line,
-                });
+                tokens.push(PositionedToken::new(Token::Word(std::mem::take(&mut current_word)), line));
             }
         };
     }
@@ -59,34 +121,22 @@ fn tokenize(input: &str) -> Vec<PositionedToken> {
                     text.push(nc);
                     chars.next();
                 }
-                tokens.push(PositionedToken {
-                    token: Token::Comment(text.trim().to_string()),
-                    line,
-                });
+                tokens.push(PositionedToken::new(Token::Comment(text.trim().to_string()), line));
             }
             '{' => {
                 flush_word!();
                 chars.next();
-                tokens.push(PositionedToken {
-                    token: Token::OpenBrace,
-                    line,
-                });
+                tokens.push(PositionedToken::new(Token::OpenBrace, line));
             }
             '}' => {
                 flush_word!();
                 chars.next();
-                tokens.push(PositionedToken {
-                    token: Token::CloseBrace,
-                    line,
-                });
+                tokens.push(PositionedToken::new(Token::CloseBrace, line));
             }
             ';' => {
                 flush_word!();
                 chars.next();
-                tokens.push(PositionedToken {
-                    token: Token::Semicolon,
-                    line,
-                });
+                tokens.push(PositionedToken::new(Token::Semicolon, line));
             }
             '"' | '\'' => {
                 let quote = c;
@@ -116,6 +166,7 @@ fn tokenize(input: &str) -> Vec<PositionedToken> {
                 tokens.push(PositionedToken {
                     token: Token::Word(value),
                     line: start_line,
+                    quoted: true,
                 });
             }
             _ => {
@@ -143,6 +194,25 @@ impl Parser {
         let tok = self.tokens.get(self.pos).cloned();
         self.pos += 1;
         tok
+    }
+
+    /// Token hiện tại là directive mới ở đầu dòng, tức directive trước đó thiếu `;`.
+    fn at_new_directive(&self) -> bool {
+        let (Some(current), Some(previous)) = (self.peek(), self.tokens.get(self.pos - 1)) else {
+            return false;
+        };
+        !current.quoted
+            && current.line > previous.line
+            && matches!(&current.token, Token::Word(w) if LINE_START_DIRECTIVES.contains(&w.as_str()))
+    }
+
+    fn missing_semicolon(&mut self, name: &str, args: &[String], line: usize) {
+        self.issues.push(NginxIssue {
+            severity: IssueSeverity::Error,
+            line,
+            message: format!("Missing \";\" hoặc \"{{\" sau directive \"{}\"", name),
+            hint: Some(format!("{} {};", name, args.join(" "))),
+        });
     }
 
     /// Parse một danh sách node cho tới khi gặp `}` (block con) hoặc hết token (root).
@@ -187,6 +257,16 @@ impl Parser {
 
                     loop {
                         match self.peek().map(|t| t.token.clone()) {
+                            Some(Token::Word(_)) if self.at_new_directive() => {
+                                self.missing_semicolon(&first_word, &args, start_line);
+                                nodes.push(NginxNode::Directive {
+                                    name: first_word.clone(),
+                                    args,
+                                    line: start_line,
+                                });
+                                // Không advance: vòng ngoài đọc directive mới như bình thường.
+                                break;
+                            }
                             Some(Token::Word(w)) => {
                                 args.push(w);
                                 self.advance();
@@ -212,15 +292,7 @@ impl Parser {
                                 break;
                             }
                             Some(Token::CloseBrace) | None => {
-                                self.issues.push(NginxIssue {
-                                    severity: IssueSeverity::Error,
-                                    line: start_line,
-                                    message: format!(
-                                        "Missing \";\" hoặc \"{{\" sau directive \"{}\"",
-                                        first_word
-                                    ),
-                                    hint: Some(format!("{} {};", first_word, args.join(" "))),
-                                });
+                                self.missing_semicolon(&first_word, &args, start_line);
                                 // Không advance CloseBrace ở đây để vòng ngoài xử lý đóng block.
                                 if matches!(
                                     self.peek().map(|t| t.token.clone()),
@@ -322,5 +394,58 @@ mod tests {
             .issues
             .iter()
             .any(|i| i.message.contains("Missing \"}\"")));
+    }
+
+    #[test]
+    fn missing_semicolon_keeps_the_next_directive() {
+        let cfg = "server {\n  listen 443\n  server_name a.com;\n  root /www\n  location / {\n    return 200;\n  }\n}";
+        let result = parse(cfg);
+
+        let lines: Vec<usize> = result.issues.iter().map(|i| i.line).collect();
+        assert_eq!(lines, vec![2, 4]);
+        assert_eq!(result.issues[0].hint.as_deref(), Some("listen 443;"));
+
+        let NginxNode::Block { children, .. } = &result.tree[0] else {
+            panic!("expected a server block");
+        };
+        let names: Vec<&str> = children
+            .iter()
+            .map(|node| match node {
+                NginxNode::Directive { name, .. } | NginxNode::Block { name, .. } => name.as_str(),
+                NginxNode::Comment { .. } => "#",
+            })
+            .collect();
+        assert_eq!(names, vec!["listen", "server_name", "root", "location"]);
+    }
+
+    #[test]
+    fn detects_missing_semicolon_before_a_comment() {
+        let result = parse("server {\n  listen 80 # http\n  root /www;\n}");
+        assert_eq!(result.issues.len(), 1);
+        assert_eq!(result.issues[0].line, 2);
+    }
+
+    #[test]
+    fn accepts_directives_written_on_several_lines() {
+        let cfg = r#"
+            http {
+                log_format main '$remote_addr - $request '
+                                'root $status';
+                gzip_types
+                    text/plain
+                    text/css;
+                server {
+                    listen 443
+                           ssl
+                           http2;
+                    server_name a.com
+                                b.com;
+                    add_header X-Note
+                        "root";
+                }
+            }
+        "#;
+        let result = parse(cfg);
+        assert!(result.issues.is_empty(), "{:?}", result.issues);
     }
 }
