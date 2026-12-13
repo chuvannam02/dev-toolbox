@@ -39,14 +39,6 @@ tauri-plugin-store = "2.4.4"
 # Oracle
 oracle = "0.6.3"
 
-# SQL Server
-tiberius = {
-    version = "0.12.3",
-    default-features = false,
-    features = ["rustls", "tds73"]
-}
-
-tokio-util = { version = "0.7", features = ["compat"] }
 sqlx = {
     version = "0.9",
     default-features = false,
