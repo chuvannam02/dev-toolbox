@@ -1,4 +1,4 @@
-// src-tauri/src/fake_data.rs
+// src-tauri/src/features/fake_data.rs
 //
 // Module sinh dữ liệu giả (fake data) theo cột do người dùng khai báo.
 // Gắn vào app Tauri hiện có: thêm `mod fake_data;` trong lib.rs/main.rs
@@ -20,7 +20,7 @@ use fake::faker::name::en::Name;
 use fake::faker::phone_number::en::PhoneNumber;
 use fake::Fake;
 use rand::Rng;
-use crate::database::models::{ColumnInfo, TableSchema};
+use crate::features::database::models::{ColumnInfo, TableSchema};
 use std::collections::HashMap;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};

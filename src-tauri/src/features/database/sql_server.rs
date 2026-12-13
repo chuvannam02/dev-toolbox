@@ -1,4 +1,4 @@
-// src-tauri/src/database/sql_server.rs
+// src-tauri/src/features/database/sql_server.rs
 
 use super::models::{ConnectionTestResult, DatabaseConfig, TableInfo, TableSchema};
 

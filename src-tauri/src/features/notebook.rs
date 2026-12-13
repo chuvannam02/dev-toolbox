@@ -1,4 +1,4 @@
-// src-tauri/src/notebook.rs
+// src-tauri/src/features/notebook.rs
 use futures_util::{SinkExt, StreamExt};
 use once_cell::sync::OnceCell;
 use serde::{Deserialize, Serialize};

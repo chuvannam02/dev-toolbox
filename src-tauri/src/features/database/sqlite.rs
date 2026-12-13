@@ -1,4 +1,4 @@
-// src-tauri/src/database/sqlite.rs
+// src-tauri/src/features/database/sqlite.rs
 
 use rusqlite::{
     Connection,

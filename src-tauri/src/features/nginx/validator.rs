@@ -148,7 +148,7 @@ fn expected_path_hint(directive_or_block: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nginx::parser::parse;
+    use crate::features::nginx::parser::parse;
 
     #[test]
     fn flags_server_inside_events() {

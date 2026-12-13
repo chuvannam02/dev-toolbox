@@ -1,4 +1,4 @@
-// src-tauri/src/database/mod.rs
+// src-tauri/src/features/database/mod.rs
 
 pub mod models;
 

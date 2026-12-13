@@ -1,4 +1,4 @@
-use crate::AppState;
+use crate::state::AppState;
 use keyring::Entry;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
