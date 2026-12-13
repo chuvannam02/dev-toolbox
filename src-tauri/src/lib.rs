@@ -34,6 +34,7 @@ pub fn run() {
             bilingual_writer::check_grammar,
             compare::save_compare_history,
             compare::search_compare_history,
+            compare::delete_compare_history,
             cron_builder::preview_cron,
             database::test_database_connection,
             database::list_database_tables,
