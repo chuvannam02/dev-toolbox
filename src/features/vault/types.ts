@@ -10,5 +10,5 @@ export interface VaultProps {
 	credentials: Credential[];
 	searchQuery: string;
 	onSearchQueryChange: (query: string) => void;
-	onCredentialSaved: () => Promise<void>;
+	onCredentialsChanged: () => Promise<void>;
 }

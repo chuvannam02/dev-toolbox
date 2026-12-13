@@ -46,7 +46,7 @@ function App() {
 					credentials={filteredCredentials}
 					searchQuery={searchVault}
 					onSearchQueryChange={setSearchVault}
-					onCredentialSaved={loadCredentials}
+					onCredentialsChanged={loadCredentials}
 				/>
 			);
 		const Component = getTool(activeTab)?.component;

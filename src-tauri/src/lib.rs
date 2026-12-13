@@ -93,6 +93,9 @@ pub fn run() {
             system_settings::clear_app_cache,
             vault::save_credential,
             vault::get_credentials,
+            vault::get_credential_password,
+            vault::update_credential,
+            vault::delete_credential,
         ])
         .run(tauri::generate_context!())
         .expect("Lỗi khi chạy ứng dụng Tauri");
